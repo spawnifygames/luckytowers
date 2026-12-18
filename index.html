@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1a1330">
+  <title>Lucky Towers — Voxel Last One Standing</title>
+  <meta name="description" content="A fast voxel party brawler. Random loot every 3 seconds, tiny pillars, and a lobby of bots or friends. Be the last one standing.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a1330'/%3E%3Cpath d='M32 9 56 21 32 33 8 21Z' fill='%23ffd35c' stroke='%231a1330' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M8 21 32 33 32 57 8 45Z' fill='%23ff8f3d' stroke='%231a1330' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M56 21 32 33 32 57 56 45Z' fill='%23e2602a' stroke='%231a1330' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='21' r='4' fill='%23fff4da'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Lucky Towers game view"></canvas>
+
+    <!-- ====================== IN-GAME HUD ====================== -->
+    <div id="hud" class="hud is-hidden" aria-hidden="true">
+      <div class="hud-top">
+        <div class="hud-top-left">
+          <div class="mini-brand">
+            <span class="mini-brand-cube" aria-hidden="true">
+              <svg viewBox="0 0 32 32"><path d="M16 3 29 10 16 17 3 10Z" fill="#ffd35c" stroke="#1a1330" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 10 16 17 16 30 3 23Z" fill="#ff8f3d" stroke="#1a1330" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 10 16 17 16 30 29 23Z" fill="#e2602a" stroke="#1a1330" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </span>
+            <span>LUCKY TOWERS</span>
+          </div>
+          <div class="alive-pill" title="Players still standing">
+            <span class="alive-dot"></span>
+            <strong id="alive-count">8</strong><span>alive</span>
+            <span class="alive-sep"></span>
+            <span class="skull-mini" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2C6.9 2 3 5.8 3 10.6c0 2.7 1.3 4.8 3.3 6.2V20c0 .9.7 1.6 1.6 1.6h1.2v-2.1h1.6v2.1h2.6v-2.1h1.6v2.1h1.2c.9 0 1.6-.7 1.6-1.6v-3.2c2-1.4 3.3-3.5 3.3-6.2C21 5.8 17.1 2 12 2Zm-3 10.6a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6Zm6 0a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6Z" fill="currentColor"/></svg>
+            </span>
+            <strong id="kills-count">0</strong>
+          </div>
+        </div>
+
+        <div id="event-banner" class="event-banner is-hidden" role="status" aria-live="polite">
+          <div class="event-banner-icon" id="event-banner-icon"></div>
+          <div class="event-banner-text">
+            <strong id="event-banner-title">EVENT</strong>
+            <span id="event-banner-sub">Something is happening!</span>
+          </div>
+          <div class="event-banner-timer" id="event-banner-timer"></div>
+        </div>
+
+        <div class="hud-top-right">
+          <div class="pill time-pill" title="Match time">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 8.5V13l3 1.8M9.5 2.5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            <span id="match-time">0:00</span>
+          </div>
+          <button id="mute-btn" class="icon-btn" type="button" title="Toggle sound (M)" aria-label="Toggle sound">
+            <svg class="ico-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+            <svg class="ico-sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="kill-feed" class="kill-feed" aria-live="polite"></div>
+
+      <div id="countdown" class="countdown is-hidden" aria-live="assertive">
+        <div class="countdown-kicker">THE GLASS BREAKS IN</div>
+        <div id="countdown-num" class="countdown-num">3</div>
+        <div class="countdown-sub">Grab your blocks. Trust no one.</div>
+      </div>
+
+      <div id="announce" class="announce is-hidden" aria-live="assertive"></div>
+
+      <div id="crosshair" class="crosshair" aria-hidden="true">
+        <span class="ch ch-t"></span><span class="ch ch-r"></span><span class="ch ch-b"></span><span class="ch ch-l"></span><i class="ch-dot"></i>
+      </div>
+
+      <div id="remote-hint" class="remote-hint is-hidden">
+        <span class="remote-pip"></span> CHARGE SET — LEFT-CLICK TO DETONATE
+      </div>
+
+      <div id="spectate-bar" class="spectate-bar is-hidden">
+        <div class="spectate-info">
+          <span class="spectate-eye" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+          </span>
+          <div><strong id="spectate-title">SPECTATING</strong><span id="spectate-sub">3 players still fighting</span></div>
+        </div>
+        <div class="spectate-actions">
+          <button id="spectate-again-btn" class="btn-small btn-small-primary" type="button">Play Again</button>
+          <button id="spectate-menu-btn" class="btn-small" type="button">Main Menu</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="vitals">
+          <div class="vitals-label"><span>HEALTH</span><span id="hp-text">20 / 20</span></div>
+          <div id="hearts" class="hearts"></div>
+          <div id="armor-row" class="armor-row"></div>
+          <div id="effects" class="effects"></div>
+        </div>
+
+        <div class="hotbar-wrap">
+          <div id="item-info" class="item-info">
+            <div class="item-info-head">
+              <span id="item-info-name">Sturdy Blocks</span>
+              <span id="item-info-rarity" class="rarity-pill common">Common</span>
+            </div>
+            <div id="item-info-desc" class="item-info-desc">Left-click to place a block.</div>
+          </div>
+          <div id="hotbar" class="hotbar" role="toolbar" aria-label="Inventory hotbar"></div>
+        </div>
+
+        <div class="loot-timer">
+          <div class="loot-ring-wrap">
+            <svg class="loot-ring" viewBox="0 0 52 52" aria-hidden="true">
+              <circle cx="26" cy="26" r="22" class="loot-ring-bg"/>
+              <circle cx="26" cy="26" r="22" class="loot-ring-fg" id="loot-ring-fg"/>
+            </svg>
+            <span class="loot-ring-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2 21 6v6.2c0 5-3.7 8.5-9 9.8-5.3-1.3-9-4.8-9-9.8V6l9-4Z" fill="currentColor" opacity=".22"/><path d="M12 6.5v9m0 0-3-3m3 3 3-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </div>
+          <div class="loot-copy">
+            <span class="loot-kicker">NEXT DROP</span>
+            <strong id="loot-countdown">2.4s</strong>
+          </div>
+        </div>
+      </div>
+
+      <div id="loot-toasts" class="loot-toasts" aria-live="polite"></div>
+    </div>
+
+    <!-- Screen-space overlays -->
+    <div id="damage-vignette" aria-hidden="true"></div>
+    <div id="low-hp-vignette" aria-hidden="true"></div>
+    <div id="flash-white" aria-hidden="true"></div>
+
+    <!-- ====================== MAIN MENU ====================== -->
+    <div id="menu" class="screen menu-screen">
+      <div class="menu-scrim"></div>
+      <div class="menu-doodles" aria-hidden="true">
+        <svg class="doodle d-star d-star-1" viewBox="0 0 40 40"><path d="M20 2l4.6 12.2L38 16l-10 7.8L31.5 37 20 29.2 8.5 37 12 23.8 2 16l13.4-1.8Z" fill="#ffd35c" stroke="#1a1330" stroke-width="2.4" stroke-linejoin="round"/></svg>
+        <svg class="doodle d-star d-star-2" viewBox="0 0 40 40"><path d="M20 2l4.6 12.2L38 16l-10 7.8L31.5 37 20 29.2 8.5 37 12 23.8 2 16l13.4-1.8Z" fill="#ff8fb0" stroke="#1a1330" stroke-width="2.4" stroke-linejoin="round"/></svg>
+        <svg class="doodle d-spiral" viewBox="0 0 90 70"><path d="M44 34c-2-9 9-15 17-8s5 21-8 22-23-8-24-23 14-24 28-20 22 15 22 29" fill="none" stroke="#ffd35c" stroke-width="4" stroke-linecap="round"/></svg>
+        <svg class="doodle d-arrow" viewBox="0 0 90 70"><path d="M8 58C26 22 52 12 76 22M76 22l-13-4m13 4-5 13" fill="none" stroke="#fff4da" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="doodle d-block b1"></span>
+        <span class="doodle d-block b2"></span>
+        <span class="doodle d-block b3"></span>
+        <span class="doodle d-block b4"></span>
+        <span class="doodle d-block b5"></span>
+      </div>
+      <div class="menu-inner">
+        <nav class="menu-nav">
+          <div class="nav-brand">
+            <span class="nav-logo" aria-hidden="true">
+              <svg viewBox="0 0 44 44"><rect x="3" y="3" width="38" height="38" rx="9" fill="#ffd35c" stroke="#1a1330" stroke-width="2.6"/><path d="M22 8 36 15 22 22 8 15Z" fill="#fff4da" stroke="#1a1330" stroke-width="2.2" stroke-linejoin="round"/><path d="M8 15 22 22 22 36 8 29Z" fill="#ff8f3d" stroke="#1a1330" stroke-width="2.2" stroke-linejoin="round"/><path d="M36 15 22 22 22 36 36 29Z" fill="#e2602a" stroke="#1a1330" stroke-width="2.2" stroke-linejoin="round"/><circle cx="22" cy="15" r="3" fill="#ff8fb0" stroke="#1a1330" stroke-width="1.6"/></svg>
+            </span>
+            <span class="nav-title">LUCKY TOWERS</span>
+            <span class="nav-tag">VOXEL BRAWLER</span>
+          </div>
+          <div class="nav-right">
+            <span class="nav-pill"><span class="live-dot"></span> Solo &amp; online rooms</span>
+            <span class="nav-pill nav-pill-quiet">Fan-made tribute</span>
+          </div>
+        </nav>
+
+        <header class="menu-hero">
+          <div class="hero-kicker"><span class="k-line"></span> RANDOM LOOT. TINY PILLARS. ZERO MERCY. <span class="k-line"></span></div>
+          <div class="hero-logo">
+            <svg class="logo-crown" viewBox="0 0 110 70" aria-hidden="true">
+              <path d="M12 58 6 20l26 16L55 8l23 28 26-16-6 38Z" fill="#ffc83d" stroke="#1a1330" stroke-width="5" stroke-linejoin="round"/>
+              <rect x="14" y="55" width="82" height="12" rx="5" fill="#ff8f3d" stroke="#1a1330" stroke-width="5"/>
+              <circle cx="55" cy="42" r="7" fill="#ff5e8d" stroke="#1a1330" stroke-width="4"/>
+              <circle cx="28" cy="46" r="5" fill="#67d8ff" stroke="#1a1330" stroke-width="3.4"/>
+              <circle cx="82" cy="46" r="5" fill="#67d8ff" stroke="#1a1330" stroke-width="3.4"/>
+            </svg>
+            <svg class="logo-doodle logo-doodle-l" viewBox="0 0 120 120" aria-hidden="true">
+              <path d="M34 108 30 70l16-2 2 14 14-4 6 18 18-22 8 6-16 32-24 10-22-12Z" fill="#67d8ff" stroke="#1a1330" stroke-width="5" stroke-linejoin="round"/>
+              <rect x="44" y="46" width="40" height="36" rx="5" fill="#ffe0b8" stroke="#1a1330" stroke-width="5"/>
+              <path d="M42 50c2-16 44-16 44 0-8-6-14-2-22-4s-14 6-22 4Z" fill="#5b3a2a" stroke="#1a1330" stroke-width="5" stroke-linejoin="round"/>
+              <circle cx="56" cy="62" r="3.4" fill="#1a1330"/><circle cx="72" cy="62" r="3.4" fill="#1a1330"/>
+              <path d="M58 71c4 4 8 4 12 0" fill="none" stroke="#1a1330" stroke-width="3.6" stroke-linecap="round"/>
+            </svg>
+            <svg class="logo-doodle logo-doodle-r" viewBox="0 0 120 120" aria-hidden="true">
+              <path d="M18 102 30 62l26 0 6 14 20-10 8 10-18 34-30 6Z" fill="#ff8fb0" stroke="#1a1330" stroke-width="5" stroke-linejoin="round"/>
+              <rect x="30" y="36" width="40" height="36" rx="5" fill="#ffe0b8" stroke="#1a1330" stroke-width="5"/>
+              <path d="M28 40c4-16 46-16 44 0-10-8-30-8-44 0Z" fill="#7a3fb8" stroke="#1a1330" stroke-width="5" stroke-linejoin="round"/>
+              <circle cx="42" cy="54" r="3.4" fill="#1a1330"/><circle cx="58" cy="54" r="3.4" fill="#1a1330"/>
+              <path d="M44 63c4 4 8 4 12 0" fill="none" stroke="#1a1330" stroke-width="3.6" stroke-linecap="round"/>
+              <path d="M78 22 84 34l14 2-10 10 2 14-12-6-12 6 2-14-10-10 14-2Z" fill="#ffd35c" stroke="#1a1330" stroke-width="4" stroke-linejoin="round"/>
+            </svg>
+            <h1 class="hero-title" aria-label="Lucky Towers">
+              <span class="title-line title-lucky" data-text="LUCKY">LUCKY</span>
+              <span class="title-line title-towers" data-text="TOWERS">TOWERS</span>
+            </h1>
+            <div class="hero-stamp" aria-hidden="true">
+              <svg viewBox="0 0 100 100"><path d="M50 4l10 15 17-7 2 18 18 5-9 16 11 15-17 8 2 18-19-3-11 15-13-13-18 8-4-18-17-7 11-15L4 43l16-11-4-18 18 3Z" fill="#ff5e8d" stroke="#1a1330" stroke-width="4" stroke-linejoin="round"/></svg>
+              <span>LAST<br>BLOCK<br>STANDING</span>
+            </div>
+          </div>
+          <p class="hero-sub">Every 3 seconds the sky hands you something new. Build, blast and bonk your rivals off their pillars — just don't be the one who falls.</p>
+          <div class="hero-chips">
+            <span class="chip c1"><b>3s</b> loot drops</span>
+            <span class="chip c2"><b>6</b> hotbar slots</span>
+            <span class="chip c3"><b>20+</b> chaotic items</span>
+            <span class="chip c4"><b>5</b> random events</span>
+            <span class="chip c5"><b>online</b> room codes</span>
+          </div>
+        </header>
+
+        <main class="menu-grid">
+          <section class="panel play-panel" aria-label="Match setup">
+            <span class="tape tape-tl" aria-hidden="true"></span>
+            <span class="tape tape-tr" aria-hidden="true"></span>
+            <div class="panel-topline">
+              <span class="panel-step">01</span>
+              <h2>SET UP YOUR MATCH</h2>
+              <span class="panel-line"></span>
+              <svg class="panel-scribble" viewBox="0 0 90 14" aria-hidden="true"><path d="M3 9c14-8 24 6 38-2s22 4 46-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+            </div>
+
+            <div class="form-row">
+              <label class="form-label" for="player-name">Callsign</label>
+              <div class="name-field">
+                <span class="name-avatar" aria-hidden="true">
+                  <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#2b6f77"/><rect x="7" y="6" width="18" height="16" rx="3" fill="#f3c58f" stroke="#1a1330" stroke-width="1.6"/><rect x="6" y="5" width="20" height="7" rx="3" fill="#4a2c22" stroke="#1a1330" stroke-width="1.6"/><rect x="11" y="14" width="3" height="4" rx="1" fill="#221812"/><rect x="18" y="14" width="3" height="4" rx="1" fill="#221812"/><rect x="8" y="23" width="16" height="7" rx="2" fill="#ffce4a" stroke="#1a1330" stroke-width="1.6"/></svg>
+                </span>
+                <input id="player-name" type="text" maxlength="14" value="You" autocomplete="off" spellcheck="false" placeholder="Your name">
+                <button type="button" id="random-name-btn" class="mini-dice" title="Random callsign" aria-label="Random callsign">
+                  <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9" r="1.5" fill="currentColor"/><circle cx="15" cy="15" r="1.5" fill="currentColor"/><circle cx="15" cy="9" r="1.5" fill="currentColor"/><circle cx="9" cy="15" r="1.5" fill="currentColor"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="mode-tabs" id="mode-tabs" role="tablist" aria-label="Game mode">
+              <button type="button" class="mode-tab is-active" data-mode="solo" role="tab" aria-selected="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.5 3.6-7.5 8-7.5s8 3 8 7.5Z" fill="currentColor"/></svg>
+                Solo vs. bots
+              </button>
+              <button type="button" class="mode-tab" data-mode="host" role="tab" aria-selected="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V7l5 4 4-6 4 6 5-4v11Z" fill="currentColor"/><rect x="3" y="19" width="18" height="2.4" rx="1" fill="currentColor"/></svg>
+                Host room
+              </button>
+              <button type="button" class="mode-tab" data-mode="join" role="tab" aria-selected="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+                Join room
+              </button>
+            </div>
+
+            <!-- SOLO -->
+            <div id="solo-panel" class="mode-panel">
+              <div class="form-grid">
+                <div class="form-block">
+                  <span class="form-label">Rival bots</span>
+                  <div class="segmented" id="bot-count-seg" role="group" aria-label="Number of bots">
+                    <button type="button" data-bots="3">3</button>
+                    <button type="button" data-bots="5">5</button>
+                    <button type="button" data-bots="7" class="is-active">7</button>
+                    <button type="button" data-bots="9">9</button>
+                    <button type="button" data-bots="11">11</button>
+                  </div>
+                </div>
+                <div class="form-block">
+                  <span class="form-label">Bot skill</span>
+                  <div class="segmented" id="difficulty-seg" role="group" aria-label="Bot difficulty">
+                    <button type="button" data-difficulty="chill">Chill</button>
+                    <button type="button" data-difficulty="normal" class="is-active">Normal</button>
+                    <button type="button" data-difficulty="sweaty">Sweaty</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-block arena-block">
+                <span class="form-label">Pick your arena</span>
+                <div class="map-cards" id="map-cards" role="group" aria-label="Arena">
+                  <button type="button" class="map-card is-active" data-map="og">
+                    <span class="map-art map-art-og">
+                      <span class="map-sun"></span>
+                      <span class="map-lava"></span>
+                      <span class="map-pillar mp1"></span><span class="map-pillar mp2"></span><span class="map-pillar mp3"></span>
+                    </span>
+                    <span class="map-copy"><strong>The OG</strong><small>Stone towers · rising lava</small></span>
+                    <span class="map-check" aria-hidden="true">✓</span>
+                  </button>
+                  <button type="button" class="map-card" data-map="frost">
+                    <span class="map-art map-art-frost">
+                      <span class="map-aurora"></span>
+                      <span class="map-snowline"></span>
+                      <span class="map-pillar mp1"></span><span class="map-pillar mp2"></span><span class="map-pillar mp3"></span>
+                    </span>
+                    <span class="map-copy"><strong>Frostbite</strong><small>Ice spires · frozen depths</small></span>
+                    <span class="map-check" aria-hidden="true">✓</span>
+                  </button>
+                  <button type="button" class="map-card" data-map="cosmic">
+                    <span class="map-art map-art-cosmic">
+                      <span class="map-stars"></span>
+                      <span class="map-void"></span>
+                      <span class="map-pillar mp1"></span><span class="map-pillar mp2"></span><span class="map-pillar mp3"></span>
+                    </span>
+                    <span class="map-copy"><strong>Cosmic</strong><small>Low gravity · glass towers</small></span>
+                    <span class="map-check" aria-hidden="true">✓</span>
+                  </button>
+                </div>
+              </div>
+
+              <button id="play-btn" type="button" class="btn-play">
+                <span class="btn-play-glow"></span>
+                <span class="btn-play-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg></span>
+                <span class="btn-play-copy"><strong>ENTER THE TOWERS</strong><small id="play-sub">8 players · Normal · The OG</small></span>
+                <span class="btn-play-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="btn-sticker" aria-hidden="true">LET'S GO!</span>
+              </button>
+            </div>
+
+            <!-- HOST -->
+            <div id="host-panel" class="mode-panel is-hidden">
+              <div class="mp-block">
+                <span class="form-label">Arena for the room</span>
+                <div class="map-cards" id="host-map-cards" role="group" aria-label="Arena for multiplayer">
+                  <button type="button" class="map-card is-active" data-map="og">
+                    <span class="map-art map-art-og"><span class="map-sun"></span><span class="map-lava"></span><span class="map-pillar mp1"></span><span class="map-pillar mp2"></span><span class="map-pillar mp3"></span></span>
+                    <span class="map-copy"><strong>The OG</strong><small>Stone towers · rising lava</small></span>
+                    <span class="map-check" aria-hidden="true">✓</span>
+                  </button>
+                  <button type="button" class="map-card" data-map="frost">
+                    <span class="map-art map-art-frost"><span class="map-aurora"></span><span class="map-snowline"></span><span class="map-pillar mp1"></span><span class="map-pillar mp2"></span><span class="map-pillar mp3"></span></span>
+                    <span class="map-copy"><strong>Frostbite</strong><small>Ice spires · frozen depths</small></span>
+                    <span class="map-check" aria-hidden="true">✓</span>
+                  </button>
+                  <button type="button" class="map-card" data-map="cosmic">
+                    <span class="map-art map-art-cosmic"><span class="map-stars"></span><span class="map-void"></span><span class="map-pillar mp1"></span><span class="map-pillar mp2"></span><span class="map-pillar mp3"></span></span>
+                    <span class="map-copy"><strong>Cosmic</strong><small>Low gravity · glass towers</small></span>
+                    <span class="map-check" aria-hidden="true">✓</span>
+                  </button>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="form-block">
+                  <span class="form-label">Bots to fill empty pillars</span>
+                  <div class="segmented" id="host-bots-seg" role="group" aria-label="Bots to fill">
+                    <button type="button" data-hbots="0">0</button>
+                    <button type="button" data-hbots="2">2</button>
+                    <button type="button" data-hbots="4" class="is-active">4</button>
+                    <button type="button" data-hbots="6">6</button>
+                  </div>
+                </div>
+                <div class="form-block">
+                  <span class="form-label">Bot skill</span>
+                  <div class="segmented" id="host-difficulty-seg" role="group" aria-label="Bot difficulty for multiplayer">
+                    <button type="button" data-hdiff="chill">Chill</button>
+                    <button type="button" data-hdiff="normal" class="is-active">Normal</button>
+                    <button type="button" data-hdiff="sweaty">Sweaty</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="host-setup">
+                <button id="host-room-btn" type="button" class="btn-mp btn-mp-orange">
+                  <span class="btn-mp-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M3 18V7l5 4 4-6 4 6 5-4v11Z" fill="currentColor"/><rect x="3" y="19" width="18" height="2.4" rx="1" fill="currentColor"/></svg>
+                  </span>
+                  <span class="btn-mp-copy"><strong>OPEN A ROOM</strong><small>Get a 4-letter code friends can type in</small></span>
+                </button>
+                <div class="mp-status" id="host-net-status"></div>
+              </div>
+
+              <div id="host-lobby" class="mp-lobby is-hidden">
+                <div class="room-code-box">
+                  <span class="room-code-label">ROOM CODE — SHARE IT!</span>
+                  <strong id="host-code" class="room-code">----</strong>
+                  <button id="host-copy-code" type="button" class="btn-tiny">Copy code</button>
+                </div>
+                <div class="mp-status" id="host-status">Waiting for players…</div>
+                <div class="mp-players" id="host-players"></div>
+                <div class="mp-row">
+                  <button id="host-start-btn" type="button" class="btn-mp btn-mp-orange">
+                    <span class="btn-mp-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg></span>
+                    <span class="btn-mp-copy"><strong>START MATCH</strong><small id="host-start-sub">Waiting for friends (or start with bots)</small></span>
+                  </button>
+                  <button id="host-leave-btn" type="button" class="btn-tiny">Close room</button>
+                </div>
+                <details class="mp-fallback" id="host-webrtc-box">
+                  <summary>No server? Host with a copy-paste invite code</summary>
+                  <p class="mp-help">Open this page in two tabs and press <b>Host</b> in each — or share the invite string with a friend over chat. Works without any server, peer-to-peer.</p>
+                  <button id="host-webrtc-btn" type="button" class="btn-tiny btn-tiny-solid">Create invite code (peer-to-peer)</button>
+                  <div id="host-webrtc-flow" class="is-hidden">
+                    <label class="mp-label">Step 1 — send this invite to your friend</label>
+                    <textarea id="host-offer-out" class="mp-textarea" readonly rows="3" placeholder="Invite code appears here…"></textarea>
+                    <button id="host-offer-copy" type="button" class="btn-tiny">Copy invite</button>
+                    <label class="mp-label">Step 2 — paste their reply code here</label>
+                    <textarea id="host-answer-in" class="mp-textarea" rows="3" placeholder="Paste reply code…"></textarea>
+                    <button id="host-answer-accept" type="button" class="btn-tiny btn-tiny-solid">Connect player</button>
+                    <div class="mp-status" id="host-webrtc-status"></div>
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <!-- JOIN -->
+            <div id="join-panel" class="mode-panel is-hidden">
+              <div class="mp-join-box">
+                <span class="form-label">Enter the 4-letter room code</span>
+                <div class="join-row">
+                  <input id="join-code-input" class="join-code-input" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD" aria-label="Room code">
+                  <button id="join-room-btn" type="button" class="btn-mp btn-mp-teal">
+                    <span class="btn-mp-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+                    <span class="btn-mp-copy"><strong>JOIN ROOM</strong><small>Jump into a friend's lobby</small></span>
+                  </button>
+                </div>
+                <div class="mp-status" id="join-status">Type the code your host shared with you.</div>
+                <div class="mp-join-tips">
+                  <span>Room codes use the bundled server: the host runs <code>node server.js</code> and shares the 4-letter code. No server handy? Use the peer-to-peer invite code below instead.</span>
+                </div>
+              </div>
+              <div id="join-lobby" class="mp-lobby is-hidden">
+                <div class="room-code-box">
+                  <span class="room-code-label">YOU'RE IN ROOM</span>
+                  <strong id="join-room-code" class="room-code">----</strong>
+                </div>
+                <div class="mp-status is-ok" id="join-lobby-status">Waiting for the host to start…</div>
+                <div class="mp-players" id="join-lobby-players"></div>
+                <button id="join-leave-btn" type="button" class="btn-tiny">Leave room</button>
+              </div>
+              <details class="mp-fallback" id="join-webrtc-box">
+                <summary>Got a peer-to-peer invite code?</summary>
+                <p class="mp-help">Paste the host's invite code, send back the generated reply code, and you're in.</p>
+                <label class="mp-label">Step 1 — paste the host's invite code</label>
+                <textarea id="join-offer-in" class="mp-textarea" rows="3" placeholder="Paste invite code…"></textarea>
+                <button id="join-offer-make" type="button" class="btn-tiny btn-tiny-solid">Generate my reply code</button>
+                <div id="join-webrtc-flow" class="is-hidden">
+                  <label class="mp-label">Step 2 — send this reply back to the host</label>
+                  <textarea id="join-offer-out" class="mp-textarea" readonly rows="3" placeholder="Reply code appears here…"></textarea>
+                  <button id="join-offer-copy" type="button" class="btn-tiny">Copy reply</button>
+                  <div class="mp-help">The host pastes it on their side and the match lobby opens here automatically.</div>
+                </div>
+                <div class="mp-status" id="join-webrtc-status"></div>
+              </details>
+            </div>
+
+            <div class="quick-controls">
+              <span><kbd>WASD</kbd> move</span>
+              <span><kbd>Mouse</kbd> look</span>
+              <span><kbd>LMB</kbd> use item</span>
+              <span><kbd>RMB</kbd> break block</span>
+              <span><kbd>Space</kbd> jump</span>
+              <span><kbd>1–6</kbd> swap</span>
+            </div>
+          </section>
+
+          <aside class="panel how-panel" aria-label="How to play">
+            <span class="tape tape-top" aria-hidden="true"></span>
+            <div class="panel-topline">
+              <span class="panel-step alt">02</span>
+              <h2>HOW TO SURVIVE</h2>
+              <span class="panel-line"></span>
+            </div>
+
+            <ol class="how-list">
+              <li>
+                <span class="how-num">1</span>
+                <div class="how-ico how-ico-loot" aria-hidden="true">
+                  <svg viewBox="0 0 28 28"><path d="M14 2 25 7v7c0 6-4.5 10.2-11 12C7.5 24.2 3 20 3 14V7l11-5Z" fill="#ffcf4a" stroke="#1a1330" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 7v10m0 0-3.5-3.5M14 17l3.5-3.5" fill="none" stroke="#1a1330" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+                <div><strong>Loot rains every 3 seconds</strong><p>Blocks, blades, bows, potions and weird gadgets land straight in your hotbar. No chests required — except the big one.</p></div>
+              </li>
+              <li>
+                <span class="how-num">2</span>
+                <div class="how-ico how-ico-build" aria-hidden="true">
+                  <svg viewBox="0 0 28 28"><path d="M4 14 14 9l10 5-10 5-10-5Z" fill="#ffd35c" stroke="#1a1330" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 14v4l10 5v-4l-10-5Z" fill="#ff9c3f" stroke="#1a1330" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 14v4l-10 5v-4l10-5Z" fill="#e2602a" stroke="#1a1330" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 8l10-5 10 5-10 5L4 8Z" fill="#75d6ff" stroke="#1a1330" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                </div>
+                <div><strong>Build across. Knock them off.</strong><p>Place blocks to bridge the gaps, swing steel at close range, or lob a bomb and let physics do the paperwork.</p></div>
+              </li>
+              <li>
+                <span class="how-num">3</span>
+                <div class="how-ico how-ico-crown" aria-hidden="true">
+                  <svg viewBox="0 0 28 28"><path d="m4 20 1.5-11 6 5L14 5l2.5 9 6-5L24 20H4Z" fill="#ffd35c" stroke="#1a1330" stroke-width="1.8" stroke-linejoin="round"/><rect x="4" y="20" width="20" height="4" rx="1.5" fill="#ff9c3f" stroke="#1a1330" stroke-width="1.8"/></svg>
+                </div>
+                <div><strong>Be the last block standing</strong><p>Fall in the lava and you're out. Respawn totems, updrafts and floor creators are your emergency brakes. The last survivor takes the crown.</p></div>
+              </li>
+            </ol>
+
+            <div class="how-events">
+              <div class="how-events-head"><span class="spark-line"></span> RANDOM EVENTS <span class="spark-line"></span></div>
+              <div class="event-tags">
+                <span class="event-tag et-gold">Supply Chest</span>
+                <span class="event-tag et-cyan">Double Loot</span>
+                <span class="event-tag et-green">Jump Boost</span>
+                <span class="event-tag et-red">Bombardment</span>
+                <span class="event-tag et-orange">Rising Lava</span>
+              </div>
+            </div>
+
+            <div class="tip-box">
+              <span class="tip-hat" aria-hidden="true">
+                <svg viewBox="0 0 28 28"><path d="M14 3c5 0 8.5 3.7 8.5 8.8V17h-17v-5.2C5.5 6.7 9 3 14 3Z" fill="#ffd35c" stroke="#1a1330" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 21c0-2.3 2-4 4.8-4h12.4c2.8 0 4.8 1.7 4.8 4v2H3v-2Z" fill="#ff9c3f" stroke="#1a1330" stroke-width="1.8" stroke-linejoin="round"/><rect x="11" y="17" width="6" height="4" fill="#fff4da" stroke="#1a1330" stroke-width="1.6"/></svg>
+              </span>
+              <p><strong>Pro tip:</strong> aim at the side of a block to place another one next to it. Jump, place beneath yourself, and tower above the chaos.</p>
+            </div>
+
+            <div class="career-strip">
+              <div class="career-item"><span class="career-label">WINS</span><strong id="stat-wins">0</strong></div>
+              <div class="career-item"><span class="career-label">MATCHES</span><strong id="stat-matches">0</strong></div>
+              <div class="career-item"><span class="career-label">BEST PLACE</span><strong id="stat-best">—</strong></div>
+              <div class="career-item"><span class="career-label">ELIMS</span><strong id="stat-kills">0</strong></div>
+            </div>
+          </aside>
+        </main>
+
+        <footer class="menu-footer">
+          <span>Built for keyboard + mouse. Click to capture your cursor, press <kbd>Esc</kbd> to pause.</span>
+          <span class="footer-note">Hand-built voxel tribute · Not affiliated with Bloxd.io</span>
+        </footer>
+      </div>
+    </div>
+
+    <!-- ====================== PAUSE OVERLAY ====================== -->
+    <div id="pause" class="screen dim-screen is-hidden">
+      <div class="modal-card pause-card">
+        <span class="modal-kicker">TAKE A BREATH</span>
+        <h2>PAUSED</h2>
+        <p>The towers will wait. Probably.</p>
+        <div class="modal-actions">
+          <button id="resume-btn" type="button" class="btn-primary">RESUME MATCH</button>
+          <button id="restart-btn" type="button" class="btn-ghost">Restart</button>
+          <button id="quit-btn" type="button" class="btn-ghost">Quit to menu</button>
+        </div>
+        <div class="modal-hint">Your cursor was released. Resuming captures it again.</div>
+      </div>
+    </div>
+
+    <!-- ====================== RESULT OVERLAY ====================== -->
+    <div id="result" class="screen dim-screen is-hidden">
+      <div class="modal-card result-card" id="result-card">
+        <div class="result-burst" id="result-burst" aria-hidden="true"></div>
+        <span class="modal-kicker" id="result-kicker">MATCH COMPLETE</span>
+        <div class="result-place" id="result-place">#1</div>
+        <h2 id="result-title">VICTORY!</h2>
+        <p id="result-sub">Last block standing.</p>
+        <div class="result-stats">
+          <div><span>Eliminations</span><strong id="result-kills">0</strong></div>
+          <div><span>Time survived</span><strong id="result-time">0:00</strong></div>
+          <div><span>Loot grabbed</span><strong id="result-loot">0</strong></div>
+          <div><span>Blocks placed</span><strong id="result-blocks">0</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="again-btn" type="button" class="btn-primary">PLAY AGAIN</button>
+          <button id="spectate-btn" type="button" class="btn-ghost is-hidden">Watch the rest</button>
+          <button id="result-menu-btn" type="button" class="btn-ghost">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="rotate-note" class="rotate-note is-hidden">Turn your device sideways for a wider view.</div>
+    <div id="error-note" class="error-note is-hidden">Could not start WebGL. Try a recent desktop browser with hardware acceleration enabled.</div>
+  </div>
+
+  <script>
+    window.__errors = [];
+    window.addEventListener('error', function (e) { window.__errors.push(String((e && e.message) || e) + ' @ ' + ((e && e.filename) || '') + ':' + ((e && e.lineno) || '') + ':' + ((e && e.colno) || '') + ' ' + ((e && e.error && e.error.stack) || '')); });
+    window.addEventListener('unhandledrejection', function (e) { window.__errors.push('rejection: ' + String(e && e.reason)); });
+  </script>
+  <script src="three.min.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
