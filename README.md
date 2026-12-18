@@ -6,11 +6,7 @@ Everything runs offline from a single folder — no build step, no runtime depen
 
 ## How to play
 
-Open **`index.html`** directly in a modern desktop browser (Chrome, Edge, Firefox, Safari):
 
-```
-file:///home/emils/Projects/lucky-towers/index.html
-```
 
 Pick a callsign, rival count (3–11), bot skill (Chill / Normal / Sweaty) and arena, then hit **ENTER THE TOWERS**. While in the menu you can watch the bots fight it out in an attract-mode background match.
 
