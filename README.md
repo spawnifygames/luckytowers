@@ -1,8 +1,7 @@
 # Lucky Towers — Voxel Brawler
 
-A fan-made, browser-playable take on **Bloxd.io Lucky Towers**: you spawn on a tiny voxel pillar above a rising sea of lava, random loot drops straight into your hotbar every 3 seconds, and you build, bridge, shoot, bomb and bonk rival bots off their towers until only one player is left standing.
 
-Everything runs offline from a single folder — no build step, no runtime dependencies. Solo play works straight from `file://`; online multiplayer with friends adds a tiny bundled Node room server (or serverless copy-paste WebRTC invite codes).
+
 
 ## How to play
 
